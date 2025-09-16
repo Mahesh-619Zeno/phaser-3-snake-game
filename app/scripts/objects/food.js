@@ -1,61 +1,71 @@
-import {WIDTH, HEIGHT, LENGTH} from '@/constants/grid';
+import { WIDTH, HEIGHT, LENGTH } from '@/constants/grid';
 
 export default class Food extends Phaser.GameObjects.Image {
   /**
-   *  The food to be eaten by the snake.
+   * The food to be eaten by the snake.
    *
-   *  @param {Phaser.Scene} scene - The scene that owns this image.
-   *  @param {number} x - The horizontal coordinate relative to the scene viewport.
-   *  @param {number} y - The vertical coordinate relative to the scene viewport.
-   *  @extends Phaser.GameObjects.Image
+   * @param {Phaser.Scene} scene - The scene that owns this image.
+   * @param {number} x - The horizontal coordinate relative to the scene viewport.
+   * @param {number} y - The vertical coordinate relative to the scene viewport.
    */
   constructor(scene, x, y) {
-    super(scene, x * LENGTH, y * LENGTH, 'food').setOrigin(0);
-
-    scene.children.add(this);
+    super(scene, x * LENGTH, y * LENGTH, 'food');
+    this.setOrigin(0);
+    scene.add.existing(this);
   }
 
   /**
-   *  We can place the food anywhere in our grid *except* on-top of the snake,
-   *  so we need to filter those out of the possible food locations. If there
-   *  aren't any locations left, they've won!
+   * Repositions the food in a random valid grid cell not occupied by the snake.
    *
-   *  @public
-   *  @param {Snake} snake - The snake object.
-   *  @returns {boolean} true if the food was placed, otherwise false.
+   * @param {Snake} snake - The snake object.
+   * @returns {boolean} true if food was placed successfully, false otherwise.
    */
   reposition(snake) {
-    //  First, create a grid that assumes all positions are valid for the new
-    //  piece of food.
-    const testGrid = Array.from(
-      {length: HEIGHT},
-      () => Array.from({length: WIDTH}, () => true)
+    const grid = this._createGrid();
+    snake.updateGrid(grid);
+
+    const validLocations = this._findValidPositions(grid);
+
+    if (validLocations.length === 0) {
+      return false; // No available positions
+    }
+
+    const { x, y } = Phaser.Math.RND.pick(validLocations);
+    this.setPosition(x * LENGTH, y * LENGTH);
+
+    return true;
+  }
+
+  /**
+   * Creates a 2D grid initialized with `true`.
+   *
+   * @private
+   * @returns {boolean[][]}
+   */
+  _createGrid() {
+    return Array.from({ length: HEIGHT }, () =>
+      Array.from({ length: WIDTH }, () => true)
     );
+  }
 
-    snake.updateGrid(testGrid);
-
-    //  Purge out false positions.
-    const validLocations = [];
+  /**
+   * Filters valid positions for food placement from the grid.
+   *
+   * @private
+   * @param {boolean[][]} grid
+   * @returns {{x: number, y: number}[]}
+   */
+  _findValidPositions(grid) {
+    const valid = [];
 
     for (let y = 0; y < HEIGHT; y++) {
       for (let x = 0; x < WIDTH; x++) {
-        if (testGrid[y][x] === true) {
-          //  Is this position valid for food? If so, add it here...
-          validLocations.push({x, y});
+        if (grid[y][x]) {
+          valid.push({ x, y });
         }
       }
     }
 
-    if (validLocations.length > 0) {
-      //  Use the RNG to pick a random food position.
-      let pos = Phaser.Math.RND.pick(validLocations);
-
-      //  And place it.
-      this.setPosition(pos.x * LENGTH, pos.y * LENGTH);
-
-      return true;
-    }
-
-    return false;
+    return valid;
   }
 }
